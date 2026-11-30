@@ -1,77 +1,104 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { validateWidgetContent } from '@gladysassistant/integration-sdk';
-import { createFakeGladys } from '@gladysassistant/integration-sdk/testing';
-import { buildDiscoveredDevices } from '../src/devices/index.js';
-import { simulateLanSession } from '../src/devices/plug.js';
-import { DEMO_STATUS_WIDGET, WIDGETS, refreshWidgets } from '../src/widgets.js';
-import { normalizeConfig } from '../src/config.js';
+import { WIDGET_KEYS } from '../src/widgets.js';
+import { rawNews } from './fixtures/intramuros.js';
+import { setup } from './helpers.js';
 
-const gladys = createFakeGladys();
-const config = normalizeConfig();
-const demoStatus = WIDGETS[DEMO_STATUS_WIDGET];
+async function content(gladys, key, options) {
+  const ack = await gladys.fake.widgetGet(key, options);
+  assert.equal(ack.success, true, ack.error);
+  // [] = rendered exactly as sent: vocabulary and budget respected.
+  assert.deepEqual(validateWidgetContent(ack.data.content), []);
+  return ack.data.content;
+}
 
-// What the SDK passes to onWidgetGet, plus the config index.js adds.
-const getContent = (cfg = config) =>
-  demoStatus.get(gladys, { settings: {}, language: 'en', units: 'metric', config: cfg });
+const byType = (c, type) => c.components.find((component) => component.type === type);
 
-test('the demo_status content is rendered exactly as sent', async () => {
-  // [] = nothing the core would drop, truncate or trim to the content budget.
-  assert.deepEqual(validateWidgetContent(await getContent()), []);
-});
-
-test('the degraded plug connection content is valid too', async () => {
-  simulateLanSession(false);
-  try {
-    const content = await getContent();
-    assert.deepEqual(validateWidgetContent(content), []);
-    const status = content.components.find((component) => component.type === 'status');
-    assert.ok(
-      status.items.some((item) => item.color === 'warning'),
-      'degraded shows a warning',
-    );
-  } finally {
-    simulateLanSession(true);
-  }
-});
-
-test('the live tiles reference features the integration publishes', async () => {
-  const featureIds = new Set(
-    buildDiscoveredDevices(gladys, config).flatMap((device) =>
-      device.features.map((feature) => feature.external_id),
-    ),
+test('town_news lists the latest news, alerts badged', async () => {
+  const { gladys } = await setup();
+  const c = await content(gladys, WIDGET_KEYS.NEWS, { language: 'fr' });
+  assert.equal(byType(c, 'text').text, 'Exempleville');
+  const items = byType(c, 'card-list').items;
+  assert.deepEqual(
+    items.map((item) => item.title),
+    ["Coupure d'eau rue des Lilas", 'Marché de Noël'],
   );
-  const liveTiles = (await getContent()).components.filter((c) => c.device_feature);
-  assert.ok(liveTiles.length > 0, 'the template demonstrates a device-bound tile');
-  for (const tile of liveTiles) {
-    assert.ok(featureIds.has(tile.device_feature), `unknown feature ${tile.device_feature}`);
-  }
+  assert.equal(items[0].badge.text.fr, 'Alerte');
+  assert.equal(items[0].subtitle, 'Travaux');
+  assert.equal(items[1].badge, undefined);
+  assert.equal(byType(c, 'status').items[0].value, 1);
+  assert.equal(byType(c, 'button').action.key, 'refresh');
 });
 
-test('every button action of the content is handled and answers a short toast', async () => {
-  const buttons = (await getContent()).components.filter((c) => c.type === 'button' && c.action);
-  assert.ok(buttons.length > 0, 'the template demonstrates a widget action');
-  for (const { action } of buttons) {
-    const message = await demoStatus.action(gladys, {
-      actionKey: action.key,
-      params: action.params ?? {},
-      settings: {},
-      config,
-    });
-    assert.ok(message.en, 'the toast carries at least the mandatory `en` text');
-    assert.ok(message.en.length <= 200, 'toasts are capped at 200 characters');
-  }
+test('town_news with the "alerts only" setting', async () => {
+  const { gladys } = await setup();
+  const c = await content(gladys, WIDGET_KEYS.NEWS, { settings: { alerts_only: true } });
+  assert.equal(byType(c, 'card-list').items.length, 1);
 });
 
-test('an unknown widget action fails, so the user sees the error', async () => {
-  await assert.rejects(
-    demoStatus.action(gladys, { actionKey: 'unknown', params: {}, settings: {}, config }),
-    /Unknown widget action/,
+test('town_news says when the town hall has no alert', async () => {
+  const { gladys, client } = await setup({ connect: false });
+  client.news = [rawNews()];
+  await gladys.connect();
+  const c = await content(gladys, WIDGET_KEYS.NEWS, { settings: { alerts_only: true } });
+  assert.equal(byType(c, 'card-list'), undefined);
+  assert.equal(
+    c.components.find((x) => x.variant === 'body').text.en,
+    'No alert from the town hall.',
   );
 });
 
-test('refreshWidgets nudges every widget', () => {
-  const fresh = createFakeGladys();
-  refreshWidgets(fresh);
-  assert.deepEqual(fresh.fake.widgetRefreshes, Object.keys(WIDGETS));
+test('town_events lists the upcoming events', async () => {
+  const { gladys } = await setup();
+  const c = await content(gladys, WIDGET_KEYS.EVENTS, { language: 'fr' });
+  const [item] = byType(c, 'card-list').items;
+  assert.equal(item.title, 'Concert de la chorale');
+  assert.equal(item.subtitle, '5 déc., 19:30 · Place de l’Église');
+  assert.equal(byType(c, 'status').items[0].value, '5 déc., 19:30');
+});
+
+test('the widgets ask for the configuration before a town is chosen', async () => {
+  const { gladys } = await setup({ config: {} });
+  const c = await content(gladys, WIDGET_KEYS.EVENTS);
+  assert.match(c.components[0].text.en, /Choose your town/);
+});
+
+test('the widgets say when IntraMuros is unreachable', async () => {
+  const { gladys, client } = await setup({ connect: false });
+  client.fail = true;
+  await gladys.connect();
+  const c = await content(gladys, WIDGET_KEYS.NEWS);
+  assert.match(c.components.find((x) => x.variant === 'body').text.en, /unreachable/);
+});
+
+test('the refresh button reads the feeds and answers a toast', async () => {
+  const { gladys, client } = await setup();
+  const calls = client.calls.length;
+  const ack = await gladys.fake.widgetAction(WIDGET_KEYS.EVENTS, 'refresh');
+  assert.equal(ack.success, true);
+  assert.equal(ack.data.message.fr, 'Actualités mises à jour.');
+  assert.equal(client.calls.length, calls + 2);
+  assert.deepEqual(gladys.fake.sceneEvents, []);
+});
+
+test('an unknown widget action fails', async () => {
+  const { gladys } = await setup();
+  const ack = await gladys.fake.widgetAction(WIDGET_KEYS.NEWS, 'nope');
+  assert.equal(ack.success, false);
+});
+
+test('the widgets are nudged when the feeds change', async () => {
+  const { gladys, client, clock } = await setup();
+  const before = gladys.fake.widgetRefreshes.length;
+  client.news.push(rawNews({ id: 999, published_at: '2026-11-30T09:59:00Z' }));
+  clock.now += 31 * 60_000;
+  await gladys.fake.poll(gladys.fake.discoveredDevices[0]);
+  assert.ok(gladys.fake.widgetRefreshes.length > before);
+
+  // Nothing changed: no nudge.
+  const after = gladys.fake.widgetRefreshes.length;
+  clock.now += 31 * 60_000;
+  await gladys.fake.poll(gladys.fake.discoveredDevices[0]);
+  assert.equal(gladys.fake.widgetRefreshes.length, after);
 });

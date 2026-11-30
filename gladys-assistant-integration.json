@@ -3,177 +3,660 @@
   "type": "device",
   "name": "IntraMuros",
   "description": {
-    "en": "Alertes et actualités de la mairie (non officiel)",
-    "fr": "Intégration IntraMuros pour Gladys Assistant.",
-    "de": "IntraMuros-Integration für Gladys Assistant.",
-    "es": "Integración de IntraMuros para Gladys Assistant."
+    "en": "Alerts, news and events from your town hall on IntraMuros (unofficial).",
+    "fr": "Alertes, actualités et agenda de votre mairie sur IntraMuros (non officiel).",
+    "de": "Warnungen, Neuigkeiten und Termine Ihres Rathauses auf IntraMuros (inoffiziell).",
+    "es": "Alertas, noticias y agenda de su ayuntamiento en IntraMuros (no oficial)."
   },
   "version": "1.0.0",
   "docker_image": "ghcr.io/prohand/gladys-intramuros:1.0.0",
-  "gladys_version": ">=5.1.0",
+  "gladys_version": ">=5.3.0",
   "cover_image": "https://raw.githubusercontent.com/prohand/gladys-intramuros/main/cover.png",
   "categories": ["services", "notifications"],
-  "transports": ["local", "cloud"],
+  "transports": ["cloud"],
+  "countries": ["FR"],
   "config_schema": [
     {
       "key": "intro",
       "type": "section",
-      "label": { "en": "Getting started", "fr": "Pour commencer" },
+      "label": {
+        "en": "Getting started",
+        "fr": "Pour commencer",
+        "de": "Erste Schritte",
+        "es": "Primeros pasos"
+      },
       "description": {
-        "en": "The demo weather station reads real data from the free Open-Meteo API: pick the coordinates to observe. No account, no API key.",
-        "fr": "La station météo de démonstration lit de vraies données via l'API gratuite Open-Meteo : choisissez les coordonnées à observer. Pas de compte, pas de clé d'API."
+        "en": "The integration reads the public IntraMuros feeds of your town: no account, no API key. Type the name of your town in the \"Find my town\" action below, then copy its city_id (and agglo_id for the news of your intercommunality) here. Unofficial integration, not affiliated with IntraMuros.",
+        "fr": "L'intégration lit les flux publics IntraMuros de votre commune : pas de compte, pas de clé d'API. Saisissez le nom de votre commune dans l'action « Trouver ma commune » ci-dessous, puis recopiez ici son city_id (et son agglo_id pour les actualités de votre intercommunalité). Intégration non officielle, sans lien avec IntraMuros.",
+        "de": "Die Integration liest die öffentlichen IntraMuros-Feeds Ihrer Gemeinde: kein Konto, kein API-Schlüssel. Geben Sie den Namen Ihrer Gemeinde in der Aktion „Meine Gemeinde finden“ unten ein und übernehmen Sie hier ihre city_id (und agglo_id für die Neuigkeiten des Gemeindeverbands). Inoffizielle Integration, nicht mit IntraMuros verbunden.",
+        "es": "La integración lee los flujos públicos de IntraMuros de su municipio: sin cuenta ni clave de API. Escriba el nombre de su municipio en la acción «Buscar mi municipio» más abajo y copie aquí su city_id (y su agglo_id para las noticias de su mancomunidad). Integración no oficial, sin relación con IntraMuros."
       },
       "links": [
         {
-          "url": "https://open-meteo.com/en/docs",
-          "label": { "en": "Open-Meteo documentation", "fr": "Documentation Open-Meteo" }
+          "url": "https://www.appli-intramuros.fr/",
+          "label": {
+            "en": "The IntraMuros app",
+            "fr": "L'application IntraMuros",
+            "de": "Die IntraMuros-App",
+            "es": "La aplicación IntraMuros"
+          }
         }
       ]
     },
     {
-      "key": "latitude",
+      "key": "city_id",
       "type": "number",
-      "label": { "en": "Latitude", "fr": "Latitude" },
-      "description": {
-        "en": "Latitude used for the demo weather sensor.",
-        "fr": "Latitude utilisée par le capteur météo de démonstration."
+      "label": {
+        "en": "Town id (city_id)",
+        "fr": "Identifiant de la commune (city_id)",
+        "de": "Gemeinde-ID (city_id)",
+        "es": "Identificador del municipio (city_id)"
       },
-      "placeholder": { "en": "e.g. 48.8566", "fr": "ex. 48.8566" },
+      "description": {
+        "en": "IntraMuros id of your town, given by the \"Find my town\" action.",
+        "fr": "Identifiant IntraMuros de votre commune, donné par l'action « Trouver ma commune ».",
+        "de": "IntraMuros-ID Ihrer Gemeinde, angezeigt von der Aktion „Meine Gemeinde finden“.",
+        "es": "Identificador IntraMuros de su municipio, indicado por la acción «Buscar mi municipio»."
+      },
+      "placeholder": {
+        "en": "e.g. 1234",
+        "fr": "ex. 1234",
+        "de": "z. B. 1234",
+        "es": "p. ej. 1234"
+      },
       "required": true,
-      "default": 48.8566,
-      "min": -90,
-      "max": 90
+      "min": 1
     },
     {
-      "key": "longitude",
+      "key": "agglo_id",
       "type": "number",
-      "label": { "en": "Longitude", "fr": "Longitude" },
-      "description": {
-        "en": "Longitude used for the demo weather sensor.",
-        "fr": "Longitude utilisée par le capteur météo de démonstration."
+      "label": {
+        "en": "Intercommunality id (agglo_id)",
+        "fr": "Identifiant de l'intercommunalité (agglo_id)",
+        "de": "Gemeindeverband-ID (agglo_id)",
+        "es": "Identificador de la mancomunidad (agglo_id)"
       },
-      "placeholder": { "en": "e.g. 2.3522", "fr": "ex. 2.3522" },
-      "required": true,
-      "default": 2.3522,
-      "min": -180,
-      "max": 180
-    },
-    {
-      "key": "unit",
-      "type": "select",
-      "label": { "en": "Temperature unit", "fr": "Unité de température" },
+      "description": {
+        "en": "Optional: also show the news of your community of communes.",
+        "fr": "Facultatif : affiche aussi les actualités de votre communauté de communes.",
+        "de": "Optional: zeigt auch die Neuigkeiten Ihres Gemeindeverbands an.",
+        "es": "Opcional: muestra también las noticias de su mancomunidad."
+      },
+      "placeholder": {
+        "en": "e.g. 56",
+        "fr": "ex. 56",
+        "de": "z. B. 56",
+        "es": "p. ej. 56"
+      },
       "required": false,
-      "default": "celsius",
-      "options": [
-        { "value": "celsius", "label": { "en": "Celsius", "fr": "Celsius" } },
-        { "value": "fahrenheit", "label": { "en": "Fahrenheit", "fr": "Fahrenheit" } }
-      ]
+      "min": 1
+    },
+    {
+      "key": "town_name",
+      "type": "string",
+      "label": {
+        "en": "Display name",
+        "fr": "Nom d'affichage",
+        "de": "Anzeigename",
+        "es": "Nombre mostrado"
+      },
+      "description": {
+        "en": "Name of the town device and of the widgets.",
+        "fr": "Nom de l'appareil de la commune et des widgets.",
+        "de": "Name des Gemeindegeräts und der Widgets.",
+        "es": "Nombre del dispositivo del municipio y de los widgets."
+      },
+      "placeholder": {
+        "en": "e.g. Town hall of Lyon",
+        "fr": "ex. Mairie de Lyon",
+        "de": "z. B. Rathaus Lyon",
+        "es": "p. ej. Ayuntamiento de Lyon"
+      },
+      "required": false
     },
     {
       "key": "poll_frequency",
       "type": "number",
-      "label": { "en": "Refresh interval (s)", "fr": "Intervalle de rafraîchissement (s)" },
+      "label": {
+        "en": "Refresh interval (s)",
+        "fr": "Intervalle de rafraîchissement (s)",
+        "de": "Aktualisierungsintervall (s)",
+        "es": "Intervalo de actualización (s)"
+      },
       "description": {
-        "en": "How often sensors are polled, in seconds (one minute minimum).",
-        "fr": "Fréquence d'interrogation des capteurs, en secondes (une minute minimum)."
+        "en": "How often the IntraMuros feeds are read, in seconds (5 minutes to 24 hours).",
+        "fr": "Fréquence de lecture des flux IntraMuros, en secondes (de 5 minutes à 24 heures).",
+        "de": "Wie oft die IntraMuros-Feeds gelesen werden, in Sekunden (5 Minuten bis 24 Stunden).",
+        "es": "Frecuencia de lectura de los flujos de IntraMuros, en segundos (de 5 minutos a 24 horas)."
       },
       "required": false,
-      "default": 300,
-      "min": 60,
-      "max": 3600
+      "default": 1800,
+      "min": 300,
+      "max": 86400
     }
   ],
   "actions": [
     {
-      "key": "test_weather",
-      "label": { "en": "Test the weather provider", "fr": "Tester le fournisseur météo" },
-      "timeout_seconds": 30
-    },
-    {
-      "key": "identify",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
+      "key": "find_town",
+      "label": {
+        "en": "Find my town",
+        "fr": "Trouver ma commune",
+        "de": "Meine Gemeinde finden",
+        "es": "Buscar mi municipio"
+      },
+      "timeout_seconds": 30,
       "fields": [
         {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
+          "key": "name",
+          "type": "string",
+          "label": {
+            "en": "Town name",
+            "fr": "Nom de la commune",
+            "de": "Name der Gemeinde",
+            "es": "Nombre del municipio"
+          },
+          "placeholder": {
+            "en": "e.g. Saint-Malo",
+            "fr": "ex. Saint-Malo",
+            "de": "z. B. Saint-Malo",
+            "es": "p. ej. Saint-Malo"
+          },
           "required": true
         }
       ]
+    },
+    {
+      "key": "test_connection",
+      "label": {
+        "en": "Test the connection",
+        "fr": "Tester la connexion",
+        "de": "Verbindung testen",
+        "es": "Probar la conexión"
+      },
+      "timeout_seconds": 30
     }
   ],
   "scene_triggers": [
     {
-      "key": "motion_detected",
-      "label": { "en": "Motion detected", "fr": "Mouvement détecté" },
+      "key": "new_news",
+      "label": {
+        "en": "New town hall news",
+        "fr": "Nouvelle actualité de la mairie",
+        "de": "Neue Nachricht des Rathauses",
+        "es": "Nueva noticia del ayuntamiento"
+      },
       "description": {
-        "en": "A demo motion sensor saw a person or an animal move.",
-        "fr": "Un détecteur de démonstration a vu bouger une personne ou un animal."
+        "en": "The town hall published a news item on IntraMuros (alerts included).",
+        "fr": "La mairie a publié une actualité sur IntraMuros (alertes comprises).",
+        "de": "Das Rathaus hat eine Nachricht auf IntraMuros veröffentlicht (Warnungen inbegriffen).",
+        "es": "El ayuntamiento publicó una noticia en IntraMuros (alertas incluidas)."
       },
       "fields": [
         {
           "key": "device",
           "type": "select",
           "source": "devices",
-          "label": { "en": "Sensor", "fr": "Détecteur" }
-        },
-        {
-          "key": "target",
-          "type": "multi_select",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" },
-          "options": [
-            { "value": "person", "label": { "en": "Person", "fr": "Personne" } },
-            { "value": "animal", "label": { "en": "Animal", "fr": "Animal" } }
-          ]
+          "label": {
+            "en": "Town",
+            "fr": "Commune",
+            "de": "Gemeinde",
+            "es": "Municipio"
+          }
         }
       ],
       "variables": [
         {
-          "key": "target",
+          "key": "title",
           "type": "string",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" }
+          "label": {
+            "en": "Title",
+            "fr": "Titre",
+            "de": "Titel",
+            "es": "Título"
+          }
+        },
+        {
+          "key": "text",
+          "type": "string",
+          "label": {
+            "en": "Text",
+            "fr": "Texte",
+            "de": "Text",
+            "es": "Texto"
+          }
+        },
+        {
+          "key": "published_at",
+          "type": "string",
+          "label": {
+            "en": "Publication date",
+            "fr": "Date de publication",
+            "de": "Veröffentlichungsdatum",
+            "es": "Fecha de publicación"
+          }
+        },
+        {
+          "key": "author",
+          "type": "string",
+          "label": {
+            "en": "Author",
+            "fr": "Auteur",
+            "de": "Autor",
+            "es": "Autor"
+          }
+        },
+        {
+          "key": "channel",
+          "type": "string",
+          "label": {
+            "en": "Alert category",
+            "fr": "Catégorie d'alerte",
+            "de": "Warnkategorie",
+            "es": "Categoría de alerta"
+          }
+        },
+        {
+          "key": "url",
+          "type": "string",
+          "label": {
+            "en": "Link",
+            "fr": "Lien",
+            "de": "Link",
+            "es": "Enlace"
+          }
+        },
+        {
+          "key": "is_alert",
+          "type": "boolean",
+          "label": {
+            "en": "Is an alert",
+            "fr": "Est une alerte",
+            "de": "Ist eine Warnung",
+            "es": "Es una alerta"
+          }
+        }
+      ]
+    },
+    {
+      "key": "new_alert",
+      "label": {
+        "en": "New town hall alert",
+        "fr": "Nouvelle alerte de la mairie",
+        "de": "Neue Warnung des Rathauses",
+        "es": "Nueva alerta del ayuntamiento"
+      },
+      "description": {
+        "en": "The town hall pushed an alert (roadworks, water cut, weather…) on IntraMuros.",
+        "fr": "La mairie a envoyé une alerte (travaux, coupure d’eau, météo…) sur IntraMuros.",
+        "de": "Das Rathaus hat eine Warnung (Bauarbeiten, Wasserabschaltung, Wetter…) auf IntraMuros gesendet.",
+        "es": "El ayuntamiento envió una alerta (obras, corte de agua, meteorología…) en IntraMuros."
+      },
+      "fields": [
+        {
+          "key": "device",
+          "type": "select",
+          "source": "devices",
+          "label": {
+            "en": "Town",
+            "fr": "Commune",
+            "de": "Gemeinde",
+            "es": "Municipio"
+          }
+        }
+      ],
+      "variables": [
+        {
+          "key": "title",
+          "type": "string",
+          "label": {
+            "en": "Title",
+            "fr": "Titre",
+            "de": "Titel",
+            "es": "Título"
+          }
+        },
+        {
+          "key": "text",
+          "type": "string",
+          "label": {
+            "en": "Text",
+            "fr": "Texte",
+            "de": "Text",
+            "es": "Texto"
+          }
+        },
+        {
+          "key": "published_at",
+          "type": "string",
+          "label": {
+            "en": "Publication date",
+            "fr": "Date de publication",
+            "de": "Veröffentlichungsdatum",
+            "es": "Fecha de publicación"
+          }
+        },
+        {
+          "key": "channel",
+          "type": "string",
+          "label": {
+            "en": "Alert category",
+            "fr": "Catégorie d'alerte",
+            "de": "Warnkategorie",
+            "es": "Categoría de alerta"
+          }
+        },
+        {
+          "key": "url",
+          "type": "string",
+          "label": {
+            "en": "Link",
+            "fr": "Lien",
+            "de": "Link",
+            "es": "Enlace"
+          }
+        }
+      ]
+    },
+    {
+      "key": "new_event",
+      "label": {
+        "en": "New event in the agenda",
+        "fr": "Nouvel événement à l'agenda",
+        "de": "Neuer Termin im Kalender",
+        "es": "Nuevo evento en la agenda"
+      },
+      "description": {
+        "en": "An upcoming event was added to the town agenda on IntraMuros.",
+        "fr": "Un événement à venir a été ajouté à l'agenda de la commune sur IntraMuros.",
+        "de": "Ein anstehender Termin wurde dem Gemeindekalender auf IntraMuros hinzugefügt.",
+        "es": "Se añadió un evento próximo a la agenda del municipio en IntraMuros."
+      },
+      "fields": [
+        {
+          "key": "device",
+          "type": "select",
+          "source": "devices",
+          "label": {
+            "en": "Town",
+            "fr": "Commune",
+            "de": "Gemeinde",
+            "es": "Municipio"
+          }
+        }
+      ],
+      "variables": [
+        {
+          "key": "title",
+          "type": "string",
+          "label": {
+            "en": "Title",
+            "fr": "Titre",
+            "de": "Titel",
+            "es": "Título"
+          }
+        },
+        {
+          "key": "text",
+          "type": "string",
+          "label": {
+            "en": "Text",
+            "fr": "Texte",
+            "de": "Text",
+            "es": "Texto"
+          }
+        },
+        {
+          "key": "start_date",
+          "type": "string",
+          "label": {
+            "en": "Start date",
+            "fr": "Date de début",
+            "de": "Beginn",
+            "es": "Fecha de inicio"
+          }
+        },
+        {
+          "key": "end_date",
+          "type": "string",
+          "label": {
+            "en": "End date",
+            "fr": "Date de fin",
+            "de": "Ende",
+            "es": "Fecha de fin"
+          }
+        },
+        {
+          "key": "address",
+          "type": "string",
+          "label": {
+            "en": "Address",
+            "fr": "Adresse",
+            "de": "Adresse",
+            "es": "Dirección"
+          }
+        },
+        {
+          "key": "url",
+          "type": "string",
+          "label": {
+            "en": "Link",
+            "fr": "Lien",
+            "de": "Link",
+            "es": "Enlace"
+          }
         }
       ]
     }
   ],
   "scene_actions": [
     {
-      "key": "identify_device",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "description": {
-        "en": "Make a device signal itself (the demo light blinks).",
-        "fr": "Fait se signaler un appareil (la lampe de démonstration clignote)."
+      "key": "refresh",
+      "label": {
+        "en": "Refresh IntraMuros",
+        "fr": "Rafraîchir IntraMuros",
+        "de": "IntraMuros aktualisieren",
+        "es": "Actualizar IntraMuros"
       },
-      "timeout_seconds": 15,
+      "description": {
+        "en": "Read the town feeds now and update the device and the widgets.",
+        "fr": "Lit les flux de la commune maintenant et met à jour l'appareil et les widgets.",
+        "de": "Liest die Feeds der Gemeinde jetzt und aktualisiert Gerät und Widgets.",
+        "es": "Lee ahora los flujos del municipio y actualiza el dispositivo y los widgets."
+      },
+      "timeout_seconds": 30,
+      "outputs": [
+        {
+          "key": "news_count",
+          "type": "number",
+          "label": {
+            "en": "News",
+            "fr": "Actualités",
+            "de": "Neuigkeiten",
+            "es": "Noticias"
+          }
+        },
+        {
+          "key": "alert_count",
+          "type": "number",
+          "label": {
+            "en": "Alerts",
+            "fr": "Alertes",
+            "de": "Warnungen",
+            "es": "Alertas"
+          }
+        },
+        {
+          "key": "event_count",
+          "type": "number",
+          "label": {
+            "en": "Upcoming events",
+            "fr": "Événements à venir",
+            "de": "Anstehende Termine",
+            "es": "Eventos próximos"
+          }
+        }
+      ]
+    },
+    {
+      "key": "get_latest",
+      "label": {
+        "en": "Get the latest item",
+        "fr": "Lire le dernier élément",
+        "de": "Neuesten Eintrag lesen",
+        "es": "Leer el último elemento"
+      },
+      "description": {
+        "en": "The latest news or alert, or the next event, for the following actions.",
+        "fr": "La dernière actualité ou alerte, ou le prochain événement, pour les actions suivantes.",
+        "de": "Die neueste Nachricht oder Warnung oder der nächste Termin, für die folgenden Aktionen.",
+        "es": "La última noticia o alerta, o el próximo evento, para las acciones siguientes."
+      },
+      "timeout_seconds": 30,
       "fields": [
         {
-          "key": "device",
+          "key": "kind",
           "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
+          "label": {
+            "en": "What",
+            "fr": "Quoi",
+            "de": "Was",
+            "es": "Qué"
+          },
+          "required": true,
+          "default": "news",
+          "options": [
+            {
+              "value": "news",
+              "label": {
+                "en": "Latest news",
+                "fr": "Dernière actualité",
+                "de": "Neueste Nachricht",
+                "es": "Última noticia"
+              }
+            },
+            {
+              "value": "alert",
+              "label": {
+                "en": "Latest alert",
+                "fr": "Dernière alerte",
+                "de": "Neueste Warnung",
+                "es": "Última alerta"
+              }
+            },
+            {
+              "value": "event",
+              "label": {
+                "en": "Next event",
+                "fr": "Prochain événement",
+                "de": "Nächster Termin",
+                "es": "Próximo evento"
+              }
+            }
+          ]
         }
       ],
       "outputs": [
         {
-          "key": "signalled",
+          "key": "found",
           "type": "boolean",
-          "label": { "en": "Device signalled", "fr": "Appareil signalé" }
+          "label": {
+            "en": "Found",
+            "fr": "Trouvé",
+            "de": "Gefunden",
+            "es": "Encontrado"
+          }
+        },
+        {
+          "key": "title",
+          "type": "string",
+          "label": {
+            "en": "Title",
+            "fr": "Titre",
+            "de": "Titel",
+            "es": "Título"
+          }
+        },
+        {
+          "key": "text",
+          "type": "string",
+          "label": {
+            "en": "Text",
+            "fr": "Texte",
+            "de": "Text",
+            "es": "Texto"
+          }
+        },
+        {
+          "key": "date",
+          "type": "string",
+          "label": {
+            "en": "Date",
+            "fr": "Date",
+            "de": "Datum",
+            "es": "Fecha"
+          }
+        },
+        {
+          "key": "url",
+          "type": "string",
+          "label": {
+            "en": "Link",
+            "fr": "Lien",
+            "de": "Link",
+            "es": "Enlace"
+          }
         }
       ]
     }
   ],
   "widgets": [
     {
-      "key": "demo_status",
-      "label": { "en": "Demo status", "fr": "État de la démo" },
-      "description": {
-        "en": "Live temperature and plug power, plug connection and observed location.",
-        "fr": "Température et puissance en direct, connexion de la prise, position observée."
+      "key": "town_news",
+      "label": {
+        "en": "Town hall news",
+        "fr": "Actualités de la mairie",
+        "de": "Neuigkeiten des Rathauses",
+        "es": "Noticias del ayuntamiento"
       },
-      "icon": "activity",
-      "action_timeout_seconds": 15
+      "description": {
+        "en": "The latest news and alerts of your town, with a refresh button.",
+        "fr": "Les dernières actualités et alertes de votre commune, avec un bouton de rafraîchissement.",
+        "de": "Die neuesten Nachrichten und Warnungen Ihrer Gemeinde, mit Aktualisierungsknopf.",
+        "es": "Las últimas noticias y alertas de su municipio, con un botón de actualización."
+      },
+      "icon": "bell",
+      "action_timeout_seconds": 30,
+      "settings": [
+        {
+          "key": "alerts_only",
+          "type": "boolean",
+          "label": {
+            "en": "Alerts only",
+            "fr": "Alertes seulement",
+            "de": "Nur Warnungen",
+            "es": "Solo alertas"
+          },
+          "required": false,
+          "default": false
+        }
+      ]
+    },
+    {
+      "key": "town_events",
+      "label": {
+        "en": "Town agenda",
+        "fr": "Agenda de la commune",
+        "de": "Gemeindekalender",
+        "es": "Agenda del municipio"
+      },
+      "description": {
+        "en": "The upcoming events of your town, with a refresh button.",
+        "fr": "Les prochains événements de votre commune, avec un bouton de rafraîchissement.",
+        "de": "Die anstehenden Termine Ihrer Gemeinde, mit Aktualisierungsknopf.",
+        "es": "Los próximos eventos de su municipio, con un botón de actualización."
+      },
+      "icon": "calendar",
+      "action_timeout_seconds": 30
     }
   ]
 }
