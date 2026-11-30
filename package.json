@@ -2,7 +2,7 @@
   "name": "gladys-intramuros",
   "version": "1.0.0",
   "private": true,
-  "description": "Official starter template to build an external integration for Gladys Assistant with the JavaScript SDK.",
+  "description": "Unofficial IntraMuros integration for Gladys Assistant: town hall alerts, news and events.",
   "type": "module",
   "main": "index.js",
   "scripts": {

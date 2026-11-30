@@ -1,21 +1,55 @@
 # IntraMuros
 
-Integración de IntraMuros para Gladys Assistant.
+Reciba en Gladys las **alertas**, las **noticias** y la **agenda** que su ayuntamiento publica en [IntraMuros](https://www.appli-intramuros.fr/).
+
+> Integración **no oficial**, sin relación con IntraMuros. Lee los flujos públicos de su municipio, los que muestra el widget oficial en las webs de los ayuntamientos: sin cuenta ni clave de API. El servicio puede cambiarlos sin previo aviso. IntraMuros solo existe para municipios franceses.
 
 ## Instalación
 
 1. En Gladys, abra **Integraciones** y luego la tienda de integraciones externas.
 2. Busque **IntraMuros** y haga clic en **Instalar**.
-3. Espere a que el contenedor arranque: la integración aparece en la lista.
+3. Espere a que arranque el contenedor: la integración aparece en la lista.
 
 ## Configuración
 
-Abra la pestaña **Configuración** de la integración y rellene los campos solicitados. Cada campo se explica directamente en la pantalla. Guarde: la integración se conecta y muestra su estado.
+1. Abra la pestaña **Configuración** de la integración.
+2. En la acción **Buscar mi municipio**, escriba el nombre de su municipio y ejecútela: se listan los municipios IntraMuros correspondientes con su `city_id` y su `agglo_id`.
+3. Copie el `city_id` en **Identificador del municipio**. Opcional: copie el `agglo_id` para añadir las noticias de su mancomunidad.
+4. Elija un **nombre mostrado** y el **intervalo de actualización** (30 minutos por defecto, de 5 minutos a 24 horas).
+5. Guarde y haga clic en **Probar la conexión**: la integración indica el número de noticias, alertas y eventos próximos.
 
 ## Uso
 
-Los dispositivos encontrados por la integración aparecen en Gladys. Puede añadirlos a sus paneles y usarlos en sus escenas.
+La integración crea un dispositivo **municipio**, que se añade desde la pestaña **Descubrimiento**. Lleva tres textos, actualizados en cada lectura:
+
+- **Última noticia**: el título de la última publicación del ayuntamiento;
+- **Última alerta**: el título de la última alerta (una noticia enviada en una categoría de alerta: obras, corte de agua, meteorología…);
+- **Próximo evento**: la fecha y el título del próximo evento de la agenda.
+
+## Escenas y paneles
+
+**Disparadores de escena** (filtrables por municipio):
+
+- **Nueva noticia del ayuntamiento**: cada nueva publicación, alertas incluidas. Variables: título, texto, fecha de publicación, autor, categoría de alerta, enlace, «es una alerta».
+- **Nueva alerta del ayuntamiento**: solo las alertas. Variables: título, texto, fecha de publicación, categoría de alerta, enlace.
+- **Nuevo evento en la agenda**: un evento próximo añadido a la agenda. Variables: título, texto, fechas de inicio y fin, dirección, enlace.
+
+En la primera lectura de un municipio, la integración memoriza las publicaciones existentes sin disparar ninguna escena: solo disparan las publicaciones siguientes. Cinco disparos como máximo por tipo y por lectura.
+
+**Acciones de escena**:
+
+- **Actualizar IntraMuros**: lee los flujos enseguida; devuelve el número de noticias, alertas y eventos próximos. No dispara ninguna escena: las novedades lo harán en la siguiente lectura programada.
+- **Leer el último elemento**: la última noticia, la última alerta o el próximo evento (título, texto, fecha, enlace), para las acciones siguientes.
+
+**Widgets del panel**:
+
+- **Noticias del ayuntamiento**: las últimas noticias, con las alertas señaladas, el número de alertas, la hora de actualización y un botón **Actualizar**. Ajuste «Solo alertas» por widget.
+- **Agenda del municipio**: los próximos eventos, con la fecha del siguiente y un botón **Actualizar**.
+
+## Privacidad
+
+La integración solo envía a IntraMuros los identificadores del municipio y de la mancomunidad. Solo guarda, en su volumen `/data`, los identificadores de las publicaciones ya vistas.
 
 ## Ayuda
 
-¿Una pregunta o un problema? Pregunte en el [foro de la comunidad Gladys](https://community.gladysassistant.com) o abra un issue en el [repositorio de GitHub](https://github.com/prohand/gladys-intramuros/issues).
+¿Una pregunta o un problema? Pregunte en el [foro de la comunidad Gladys](https://community.gladysassistant.com) o abra una issue en el [repositorio de GitHub](https://github.com/prohand/gladys-intramuros/issues).
