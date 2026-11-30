@@ -13,5 +13,20 @@ the notes of the version's GitHub Release.
 ### Added
 
 - First version of the IntraMuros integration, created from the Gladys JavaScript template.
+- Town device with the latest news, the latest alert and the next event of the town hall, read from the public IntraMuros feeds at a configurable interval.
+- Scene triggers "New town hall news", "New town hall alert" and "New event in the agenda".
+- Scene actions "Refresh IntraMuros" and "Get the latest item".
+- Dashboard widgets "Town hall news" (with an "alerts only" setting) and "Town agenda".
+- "Find my town" and "Test the connection" actions in the configuration screen.
+- Manifest and documentation in English, French, German and Spanish; IntraMuros cover image.
+
+### Changed
+
+- `@gladysassistant/integration-sdk` checked at its latest version (0.16.1).
+- Cloud transport only, and the integration is listed for France (`countries: ["FR"]`, Gladys 5.3.0 or later).
+
+### Removed
+
+- Template examples: demo devices, Open-Meteo weather driver, demo scene trigger, action and widget.
 
 [Unreleased]: https://github.com/prohand/gladys-intramuros/commits/main

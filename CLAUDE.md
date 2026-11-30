@@ -31,15 +31,19 @@ pushing.
 ## Architecture
 
 ```
-index.js                          SDK wiring only: handlers registered before connect()
+index.js                          entry point: real client + /data storage, registerHandlers, connect()
+src/app.js                        SDK wiring: every handler registered before connect()
+src/intramuros.js                 client of the public IntraMuros feeds (news, agenda, towns) + normalization
+src/service.js                    reads the feeds, publishes states, fires the scene triggers (new items)
+src/storage.js                    ids of the items already seen, persisted under /data
 src/devices/index.js              registry of the device blueprints + dispatch helpers
-src/devices/<type>.js             one device type per file (buildDevice, onPoll, onSetValue...)
+src/devices/town.js               the town device (latest news, latest alert, next event)
+src/actions.js                    configuration actions (manifest `actions`)
 src/scenes.js                     scene action handlers (manifest `scene_actions`)
 src/widgets.js                    dashboard widget handlers (manifest `widgets`)
 src/config.js                     DEFAULT_CONFIG (mirrors the manifest defaults) + normalization
-src/weather.js                    example driver (Open-Meteo)
 gladys-assistant-integration.json manifest: name, config_schema, actions, image...
-docs/en.md, docs/fr.md            user documentation, re-hosted by Gladys (mandatory)
+docs/en.md, fr.md, de.md, es.md   user documentation, re-hosted by Gladys (mandatory)
 test/                             node --test, against the SDK's fake Gladys (integration-sdk/testing)
 .github/scripts/release.mjs       release helpers (manifest bump, changelog), tested in test/
 ```

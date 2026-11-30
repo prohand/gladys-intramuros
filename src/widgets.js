@@ -1,169 +1,291 @@
 // -----------------------------------------------------------------------------
-// Dashboard widgets (SDK v0.14+, Gladys 5.1+).
+// Dashboard widgets (manifest `widgets`), registered by src/app.js with
+// `gladys.onWidgetGet` / `gladys.onWidgetAction`.
 //
-// A widget puts the integration's own data on the Gladys dashboard without a
-// dedicated core widget. The manifest `widgets` field declares its identity
-// (key, label, icon, optional per-instance `settings`); at runtime the
-// integration returns a DECLARATIVE content — `text`, `value`, `gauge`,
-// `status`, `chart`, `card-list`, `image`, `button` — that the core renders
-// with its own theme, dark mode and translations. No HTML, no CSS.
+//   - town_news   : the latest news of the town, alerts badged, with a
+//                   per-instance "alerts only" setting;
+//   - town_events : the upcoming events of the town agenda.
 //
-// Each entry of WIDGETS is keyed by the widget `key` and exposes:
-//   - get(gladys, { settings, language, units, config }): the content,
-//     registered by index.js with `gladys.onWidgetGet(key, ...)`;
-//   - action(gladys, { actionKey, params, settings, config }) (optional): a
-//     tapped `button` carrying an `action`, registered with
-//     `gladys.onWidgetAction`.
-//
-// Check your contents in the tests with `validateWidgetContent` (exported by
-// the SDK, see test/widgets.test.js), or run with DEBUG=gladys-integration-sdk
-// to have the SDK log every violation of the vocabulary and the budget.
+// Both show the last snapshot of the service (src/service.js), read at the
+// refresh interval; the service nudges them when it changes, and their
+// "Refresh" button reads the feeds now.
 // -----------------------------------------------------------------------------
 
 import {
   createLogger,
-  DEVICE_FEATURE_CATEGORIES,
-  DEVICE_TRANSPORTS,
+  WIDGET_BUTTON_STYLES,
+  WIDGET_CARD_LIST_DISPLAYS,
   WIDGET_COLORS,
+  WIDGET_TEXT_VARIANTS,
 } from '@gladysassistant/integration-sdk';
-import { identifyDevice } from './devices/index.js';
-import { weatherStation } from './devices/weatherStation.js';
-import { plug } from './devices/plug.js';
-import { light } from './devices/light.js';
+import { isConfigured, townLabel } from './config.js';
 
 const logger = createLogger({ name: 'widgets' });
 
-// Widget key, as declared in the manifest `widgets` field.
-export const DEMO_STATUS_WIDGET = 'demo_status';
+export const WIDGET_KEYS = {
+  NEWS: 'town_news',
+  EVENTS: 'town_events',
+};
 
-// Keys of the `button` actions the demo_status content declares.
-const DEMO_STATUS_ACTIONS = { IDENTIFY_LIGHT: 'identify_light' };
+const ACTIONS = { REFRESH: 'refresh' };
 
-// How the plug transport reads in the status list.
-const TRANSPORT_STATUS = {
-  [DEVICE_TRANSPORTS.LOCAL]: { value: { en: 'Local', fr: 'Locale' }, color: WIDGET_COLORS.SUCCESS },
-  [DEVICE_TRANSPORTS.CLOUD]: { value: { en: 'Cloud', fr: 'Cloud' }, color: WIDGET_COLORS.INFO },
-  [DEVICE_TRANSPORTS.UNREACHABLE]: {
-    value: { en: 'Unreachable', fr: 'Injoignable' },
-    color: WIDGET_COLORS.DANGER,
+// A card-list in `list` display holds 8 items at most.
+const MAX_ITEMS = 6;
+const TITLE_MAX = 60;
+const SUBTITLE_MAX = 60;
+
+const TEXTS = {
+  alert: { en: 'Alert', fr: 'Alerte', de: 'Warnung', es: 'Alerta' },
+  pinned: { en: 'Pinned', fr: 'Épinglé', de: 'Angeheftet', es: 'Fijado' },
+  readMore: { en: 'Read more', fr: 'Lire la suite', de: 'Weiterlesen', es: 'Leer más' },
+  refresh: { en: 'Refresh', fr: 'Actualiser', de: 'Aktualisieren', es: 'Actualizar' },
+  updated: { en: 'Updated', fr: 'Mis à jour', de: 'Aktualisiert', es: 'Actualizado' },
+  alerts: { en: 'Alerts', fr: 'Alertes', de: 'Warnungen', es: 'Alertas' },
+  nextEvent: {
+    en: 'Next event',
+    fr: 'Prochain événement',
+    de: 'Nächster Termin',
+    es: 'Próximo evento',
+  },
+  refreshed: {
+    en: 'News refreshed.',
+    fr: 'Actualités mises à jour.',
+    de: 'Neuigkeiten aktualisiert.',
+    es: 'Noticias actualizadas.',
+  },
+  notConfigured: {
+    en: 'Choose your town in the IntraMuros integration settings.',
+    fr: "Choisissez votre commune dans la configuration de l'intégration IntraMuros.",
+    de: 'Wählen Sie Ihre Gemeinde in den Einstellungen der IntraMuros-Integration.',
+    es: 'Elija su municipio en la configuración de la integración IntraMuros.',
+  },
+  unavailable: {
+    en: 'IntraMuros is unreachable for now.',
+    fr: 'IntraMuros est injoignable pour le moment.',
+    de: 'IntraMuros ist derzeit nicht erreichbar.',
+    es: 'IntraMuros no está disponible por ahora.',
+  },
+  noNews: {
+    en: 'No news from the town hall.',
+    fr: 'Aucune actualité de la mairie.',
+    de: 'Keine Neuigkeiten aus dem Rathaus.',
+    es: 'No hay noticias del ayuntamiento.',
+  },
+  noAlerts: {
+    en: 'No alert from the town hall.',
+    fr: 'Aucune alerte de la mairie.',
+    de: 'Keine Warnung aus dem Rathaus.',
+    es: 'No hay alertas del ayuntamiento.',
+  },
+  noEvents: {
+    en: 'No upcoming event.',
+    fr: 'Aucun événement à venir.',
+    de: 'Keine anstehenden Termine.',
+    es: 'No hay eventos próximos.',
   },
 };
 
-// A live tile references a feature by its external_id: read it from the
-// discovery payload itself, so the widget and the device never disagree.
-function featureExternalId(gladys, config, blueprint, category) {
-  const device = blueprint.buildDevice(gladys, config);
-  return device.features.find((feature) => feature.category === category).external_id;
+const LOCALES = { en: 'en-GB', fr: 'fr-FR', de: 'de-DE', es: 'es-ES' };
+
+function truncate(text, max) {
+  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
 
-function plugConnectionStatus(gladys, config) {
-  const { transport, degraded } = plug.transport(gladys, config);
-  const { value, color } = TRANSPORT_STATUS[transport];
-  if (degraded) {
+function formatDate(iso, language, timeZone, withTime = true) {
+  if (!iso) {
+    return '';
+  }
+  return new Intl.DateTimeFormat(LOCALES[language] ?? LOCALES.en, {
+    day: 'numeric',
+    month: 'short',
+    ...(withTime ? { hour: '2-digit', minute: '2-digit' } : {}),
+    timeZone,
+  }).format(new Date(iso));
+}
+
+function links(item) {
+  return item.url ? [{ url: item.url, label: TEXTS.readMore }] : undefined;
+}
+
+function heading(config) {
+  return {
+    type: 'text',
+    variant: WIDGET_TEXT_VARIANTS.HEADING,
+    text: truncate(townLabel(config), 40),
+  };
+}
+
+function message(text) {
+  return { type: 'text', variant: WIDGET_TEXT_VARIANTS.BODY, text };
+}
+
+function refreshButton() {
+  return {
+    type: 'button',
+    label: TEXTS.refresh,
+    icon: 'refresh-cw',
+    style: WIDGET_BUTTON_STYLES.SECONDARY,
+    action: { key: ACTIONS.REFRESH },
+  };
+}
+
+function newsCard(item) {
+  const badge = item.isAlert
+    ? { text: TEXTS.alert, color: WIDGET_COLORS.WARNING }
+    : item.pinned
+      ? { text: TEXTS.pinned, color: WIDGET_COLORS.INFO }
+      : undefined;
+  return {
+    title: truncate(item.title, TITLE_MAX),
+    ...(item.channel || item.author
+      ? { subtitle: truncate(item.channel || item.author, SUBTITLE_MAX) }
+      : {}),
+    ...(item.publishedAt ? { date: item.publishedAt } : {}),
+    ...(badge ? { badge } : {}),
+    ...(item.text ? { description: item.text } : {}),
+    ...(links(item) ? { links: links(item) } : {}),
+  };
+}
+
+function eventCard(item, language, timeZone) {
+  const subtitle = [formatDate(item.startDate, language, timeZone), item.address]
+    .filter(Boolean)
+    .join(' · ');
+  return {
+    title: truncate(item.title, TITLE_MAX),
+    ...(subtitle ? { subtitle: truncate(subtitle, SUBTITLE_MAX) } : {}),
+    ...(item.startDate ? { date: item.startDate } : {}),
+    ...(item.text ? { description: item.text } : {}),
+    ...(links(item) ? { links: links(item) } : {}),
+  };
+}
+
+function updatedStatus(snapshot, language, timeZone) {
+  return {
+    label: TEXTS.updated,
+    icon: 'clock',
+    value: formatDate(snapshot.fetchedAt, language, timeZone),
+    color: WIDGET_COLORS.NEUTRAL,
+  };
+}
+
+// The snapshot to show: read the feeds once when there is none yet (right
+// after a restart). null when the town is not configured or unreachable.
+async function currentSnapshot(service) {
+  if (service.snapshot) {
+    return service.snapshot;
+  }
+  try {
+    await service.refresh({ emitEvents: false });
+  } catch (err) {
+    logger.warn(`No snapshot for the widget: ${err.message}`);
+  }
+  return service.snapshot;
+}
+
+async function frame(service, config, build) {
+  if (!isConfigured(config)) {
+    return { ttl_seconds: 300, components: [message(TEXTS.notConfigured)] };
+  }
+  const snapshot = await currentSnapshot(service);
+  if (!snapshot) {
     return {
-      value: { en: `${value.en} (degraded mode)`, fr: `${value.fr} (mode dégradé)` },
-      color: WIDGET_COLORS.WARNING,
+      ttl_seconds: 60,
+      components: [heading(config), message(TEXTS.unavailable), refreshButton()],
     };
   }
-  return { value, color };
+  return {
+    // The service nudges the widgets when the feeds change; the TTL is a
+    // safety net, aligned on the refresh interval.
+    ttl_seconds: Math.min(3600, config.poll_frequency),
+    components: [heading(config), ...build(snapshot), refreshButton()],
+  };
+}
+
+async function refreshAction(service, actionKey) {
+  if (actionKey !== ACTIONS.REFRESH) {
+    // Throwing acks the action as failed: the message reaches the user.
+    throw new Error(`Unknown widget action: ${actionKey}`);
+  }
+  // No scene event from a tap: the next scheduled read fires them.
+  await service.refresh({ emitEvents: false });
+  return TEXTS.refreshed;
 }
 
 export const WIDGETS = {
-  [DEMO_STATUS_WIDGET]: {
-    // `settings` holds the per-instance values of the declared `settings`
-    // (none here); `language` and `units` are those of the user viewing the
-    // dashboard, for the values you format yourself. Multi-language objects
-    // (`{ en, fr }`) are picked by the core, like everywhere else.
-    async get(gladys, { config }) {
-      logger.debug(`onWidgetGet <- ${DEMO_STATUS_WIDGET}`);
-      return {
-        // Reload policy: the computed parts below only change with the
-        // config, and index.js nudges the widget on every (re)connection and
-        // config update (see refreshWidgets) — the TTL is just a safety net.
-        ttl_seconds: 300,
-        components: [
-          // Device-bound tiles: LIVE, they follow the published states over
-          // the core's real-time path. No TTL, no nudge involved.
-          {
-            type: 'value',
-            label: { en: 'Temperature', fr: 'Température' },
-            icon: 'thermometer',
-            device_feature: featureExternalId(
-              gladys,
-              config,
-              weatherStation,
-              DEVICE_FEATURE_CATEGORIES.TEMPERATURE_SENSOR,
-            ),
-          },
-          {
-            type: 'value',
-            label: { en: 'Office plug', fr: 'Prise du bureau' },
-            icon: 'zap',
-            device_feature: featureExternalId(
-              gladys,
-              config,
-              plug,
-              DEVICE_FEATURE_CATEGORIES.ENERGY_SENSOR,
-            ),
-          },
-          // Computed rows: what the integration knows that no device feature
-          // carries. Served from the core cache until the TTL or a nudge.
+  [WIDGET_KEYS.NEWS]: {
+    async get(service, { settings = {}, language, config, timeZone }) {
+      const alertsOnly = settings.alerts_only === true;
+      return frame(service, config, (snapshot) => {
+        const items = (alertsOnly ? snapshot.alerts : snapshot.news).slice(0, MAX_ITEMS);
+        return [
+          items.length > 0
+            ? {
+                type: 'card-list',
+                display: WIDGET_CARD_LIST_DISPLAYS.LIST,
+                items: items.map(newsCard),
+              }
+            : message(alertsOnly ? TEXTS.noAlerts : TEXTS.noNews),
           {
             type: 'status',
             items: [
               {
-                label: { en: 'Plug connection', fr: 'Connexion de la prise' },
-                icon: 'wifi',
-                ...plugConnectionStatus(gladys, config),
+                label: TEXTS.alerts,
+                icon: 'alert-triangle',
+                value: snapshot.alerts.length,
+                color: snapshot.alerts.length > 0 ? WIDGET_COLORS.WARNING : WIDGET_COLORS.SUCCESS,
               },
-              {
-                label: { en: 'Observed location', fr: 'Position observée' },
-                icon: 'map-pin',
-                value: `${config.latitude.toFixed(2)}, ${config.longitude.toFixed(2)}`,
-                color: WIDGET_COLORS.NEUTRAL,
-              },
+              updatedStatus(snapshot, language, timeZone),
             ],
           },
-          // `params` are declared HERE and sent back as-is: the handler never
-          // receives user input (a dashboard can hang on a public wall).
-          {
-            type: 'button',
-            label: { en: 'Identify the light', fr: 'Identifier la lampe' },
-            icon: 'eye',
-            style: 'secondary',
-            action: {
-              key: DEMO_STATUS_ACTIONS.IDENTIFY_LIGHT,
-              params: { device: light.deviceExternalId(gladys) },
-            },
-          },
-        ],
-      };
+        ];
+      });
     },
+    action: (service, { actionKey }) => refreshAction(service, actionKey),
+  },
 
-    // Resolve an optional toast (string or multi-language object, ≤ 200
-    // characters). After a successful action the core drops the cached
-    // content and every open dashboard refetches it: no nudge needed.
-    async action(gladys, { actionKey, params, config }) {
-      logger.info(`onWidgetAction <- ${DEMO_STATUS_WIDGET}.${actionKey}`);
-      if (actionKey === DEMO_STATUS_ACTIONS.IDENTIFY_LIGHT) {
-        return identifyDevice(gladys, params.device, config);
-      }
-      // Throwing acks the action as failed: the message reaches the user.
-      throw new Error(`Unknown widget action: ${actionKey}`);
+  [WIDGET_KEYS.EVENTS]: {
+    async get(service, { language, config, timeZone }) {
+      return frame(service, config, (snapshot) => {
+        const items = snapshot.events.slice(0, MAX_ITEMS);
+        if (items.length === 0) {
+          return [
+            message(TEXTS.noEvents),
+            { type: 'status', items: [updatedStatus(snapshot, language, timeZone)] },
+          ];
+        }
+        return [
+          {
+            type: 'card-list',
+            display: WIDGET_CARD_LIST_DISPLAYS.LIST,
+            items: items.map((item) => eventCard(item, language, timeZone)),
+          },
+          {
+            type: 'status',
+            items: [
+              {
+                label: TEXTS.nextEvent,
+                icon: 'calendar',
+                value: formatDate(items[0].startDate, language, timeZone) || '—',
+                color: WIDGET_COLORS.PRIMARY,
+              },
+              updatedStatus(snapshot, language, timeZone),
+            ],
+          },
+        ];
+      });
     },
+    action: (service, { actionKey }) => refreshAction(service, actionKey),
   },
 };
 
 /**
- * Freshness nudge: ask the core to re-pull every widget NOW instead of
- * waiting for the content TTL. Call it when you KNOW a computed content
- * changed (here: the config, which drives the plug transport and the observed
- * location) — and after every (re)connection, since the nudges are
- * fire-and-forget: rate-limited core-side to 1 per 10 s per widget, dropped
- * silently while disconnected.
+ * Freshness nudge: ask the core to re-pull every widget now instead of
+ * waiting for the content TTL (rate-limited core-side, dropped while
+ * disconnected).
  */
 export function refreshWidgets(gladys) {
-  for (const key of Object.keys(WIDGETS)) {
+  for (const key of Object.values(WIDGET_KEYS)) {
     gladys.requestWidgetRefresh(key);
   }
 }

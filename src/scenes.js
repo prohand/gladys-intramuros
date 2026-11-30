@@ -1,41 +1,67 @@
 // -----------------------------------------------------------------------------
-// Scene actions (SDK v0.14+, Gladys 5.1+).
-//
-// A scene action is an OPERATION a scene author places in a scene, with
-// parameters and a result: "identify this device", "take a snapshot", "clean
-// these rooms". Each one is declared in the manifest `scene_actions` field
-// (key, label, `fields` in the config_schema grammar, scalar `outputs`) and
-// handled here, keyed by that same `key`; index.js registers every entry with
+// Scene actions (manifest `scene_actions`), registered by src/app.js with
 // `gladys.onSceneAction(key, ...)`.
 //
-// Scene TRIGGERS are the other direction ("this happened"): they are fired by
-// the device that observes the event, see src/devices/motionSensor.js.
+//   - refresh     : read the IntraMuros feeds now, outputs the counts;
+//   - get_latest  : the latest news, alert or upcoming event, as outputs a
+//                   following action can use ("send a message: {{title}}").
 //
-// The rules that matter:
-//   - `fields` arrive RESOLVED: scene variables substituted, defaults applied,
-//     validated by the core; a `"source": "devices"` field is the chosen
-//     device external_id;
-//   - resolve an object of the declared `outputs` (scalars only), readable by
-//     the following actions of the scene, or `undefined` for none. Keys not
-//     declared in the manifest are dropped by the core;
-//   - throwing fails THIS action only: the scene logs it and continues. A
-//     scene action is never a condition: return an output and let the scene
-//     author gate on it;
-//   - never fire a scene event as a consequence of a received action: a scene
-//     bound to that event would loop through the integration.
+// The scene TRIGGERS (new_news, new_alert, new_event) are fired by the
+// scheduled read, see src/service.js. Neither action fires one: a scene bound
+// to a trigger would otherwise loop through the integration.
 // -----------------------------------------------------------------------------
 
 import { createLogger } from '@gladysassistant/integration-sdk';
-import { signalDevice } from './devices/index.js';
 
 const logger = createLogger({ name: 'scenes' });
 
+export const LATEST_KINDS = {
+  NEWS: 'news',
+  ALERT: 'alert',
+  EVENT: 'event',
+};
+
+// The `get_latest` outputs of an item, every declared key present.
+function latestOutputs(kind, item) {
+  if (!item) {
+    return { found: false, title: '', text: '', date: '', url: '' };
+  }
+  return {
+    found: true,
+    title: item.title,
+    text: item.text,
+    date: (kind === LATEST_KINDS.EVENT ? item.startDate : item.publishedAt) ?? '',
+    url: item.url ?? '',
+  };
+}
+
+function pick(snapshot, kind) {
+  if (kind === LATEST_KINDS.ALERT) {
+    return snapshot.alerts[0];
+  }
+  if (kind === LATEST_KINDS.EVENT) {
+    return snapshot.events[0];
+  }
+  return snapshot.news[0];
+}
+
 export const SCENE_ACTIONS = {
-  // The ack is awaited under the action's `timeout_seconds` (15 s in the
-  // manifest), counted from the moment the scene reaches the action.
-  async identify_device(gladys, { fields, config }) {
-    logger.info(`Scene action identify_device <- ${fields.device}`);
-    const signalled = await signalDevice(gladys, fields.device, config);
-    return { signalled };
+  async refresh(service) {
+    logger.info('Scene action refresh');
+    const { news_count, alert_count, event_count } = await service.refresh({
+      emitEvents: false,
+    });
+    return { news_count, alert_count, event_count };
+  },
+
+  async get_latest(service, { fields }) {
+    const kind = Object.values(LATEST_KINDS).includes(fields.kind) ? fields.kind : 'news';
+    logger.info(`Scene action get_latest <- ${kind}`);
+    // The last snapshot is at most one refresh interval old; read the feeds
+    // only when there is none yet (right after a restart).
+    if (!service.snapshot) {
+      await service.refresh({ emitEvents: false });
+    }
+    return latestOutputs(kind, pick(service.snapshot, kind));
   },
 };

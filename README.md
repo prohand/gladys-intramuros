@@ -1,8 +1,8 @@
 # IntraMuros
 
-Alertes et actualités de la mairie (non officiel)
+Alertes, actualités et agenda de votre mairie sur IntraMuros, dans Gladys (non officiel).
 
-_Intégration IntraMuros pour Gladys Assistant._
+_Unofficial IntraMuros integration for Gladys Assistant: the alerts, news and events your town hall publishes on [IntraMuros](https://www.appli-intramuros.fr/) — a town device, scene triggers and actions, dashboard widgets. Not affiliated with IntraMuros._
 
 An external integration for [Gladys Assistant](https://gladysassistant.com), built with the official SDK [`@gladysassistant/integration-sdk`](https://github.com/GladysAssistant/integration-sdk-js) (`^0.16.1`), from the [official JavaScript template](https://github.com/GladysAssistant/integration-template-js).
 

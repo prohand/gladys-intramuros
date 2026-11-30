@@ -7,25 +7,47 @@
 // `gladys.onConfigUpdated()`.
 //
 // This module only provides defaults and normalizes the received object, so the
-// rest of the code never has to deal with `undefined`.
+// rest of the code never has to deal with `undefined` or form strings.
 // -----------------------------------------------------------------------------
 
+// Bounds of the refresh interval, in seconds: the town hall publishes a few
+// items a day, polling faster would only load a free public API.
+export const MIN_POLL_FREQUENCY = 300;
+export const MAX_POLL_FREQUENCY = 86_400;
+
 // Defaults: they MUST stay consistent with the `default` values declared in the
-// `config_schema` of the manifest.
+// `config_schema` of the manifest (checked by test/manifest.test.js).
 export const DEFAULT_CONFIG = {
-  latitude: 48.8566, // Paris
-  longitude: 2.3522,
-  unit: 'celsius', // 'celsius' | 'fahrenheit'
-  // Seconds between two reads of the polled sensors. Gladys polls at most once
-  // a minute: slower intervals are applied by skipping polls (see
+  // IntraMuros identifier of the town (`city_id`), found with the "Find my
+  // town" action. null = not configured yet: no device, no polling.
+  city_id: null,
+  // IntraMuros identifier of the intercommunality (`agglo_id`), optional:
+  // adds the news of the community of communes to the town's.
+  agglo_id: null,
+  // Name shown on the device and the widgets; the town id when empty.
+  town_name: '',
+  // Seconds between two reads of the IntraMuros feeds. Gladys polls at most
+  // once a minute: slower intervals are applied by skipping polls (see
   // createPoller in src/devices/index.js).
-  poll_frequency: 300,
-  // Reserved key (NOT in config_schema): because the manifest declares both
-  // 'local' and 'cloud' in its `transports` field, Gladys shows a standard
-  // "Prefer the local connection" toggle and sends the user's choice here.
-  // Read-only for the integration; defaults to true.
-  GLADYS_PREFER_LOCAL: true,
+  poll_frequency: 1800,
 };
+
+// A positive integer identifier, or null for an empty / invalid value.
+function toId(value) {
+  if (value === null || value === undefined || value === '') {
+    return null;
+  }
+  const id = Number(value);
+  return Number.isInteger(id) && id > 0 ? id : null;
+}
+
+function toPollFrequency(value) {
+  const seconds = Number(value ?? DEFAULT_CONFIG.poll_frequency);
+  if (!Number.isFinite(seconds)) {
+    return DEFAULT_CONFIG.poll_frequency;
+  }
+  return Math.min(MAX_POLL_FREQUENCY, Math.max(MIN_POLL_FREQUENCY, Math.round(seconds)));
+}
 
 /**
  * Merge the user config with the defaults.
@@ -35,11 +57,19 @@ export function normalizeConfig(raw = {}) {
   return {
     ...DEFAULT_CONFIG,
     ...raw,
-    // Force the types: config may arrive as strings from a form.
-    latitude: Number(raw.latitude ?? DEFAULT_CONFIG.latitude),
-    longitude: Number(raw.longitude ?? DEFAULT_CONFIG.longitude),
-    poll_frequency: Number(raw.poll_frequency ?? DEFAULT_CONFIG.poll_frequency),
-    // The preference is a boolean; anything but an explicit false means true.
-    GLADYS_PREFER_LOCAL: raw.GLADYS_PREFER_LOCAL !== false,
+    city_id: toId(raw.city_id),
+    agglo_id: toId(raw.agglo_id),
+    town_name: typeof raw.town_name === 'string' ? raw.town_name.trim() : '',
+    poll_frequency: toPollFrequency(raw.poll_frequency),
   };
+}
+
+/** True once the user chose a town: nothing is fetched before. */
+export function isConfigured(config) {
+  return config.city_id !== null;
+}
+
+/** Name of the town, as shown on the device and the widgets. */
+export function townLabel(config) {
+  return config.town_name || `IntraMuros ${config.city_id ?? ''}`.trim();
 }
