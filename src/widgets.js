@@ -19,6 +19,7 @@ import {
   WIDGET_TEXT_VARIANTS,
 } from '@gladysassistant/integration-sdk';
 import { isConfigured, townLabel } from './config.js';
+import { dateFormatter } from './dateFormatter.js';
 
 const logger = createLogger({ name: 'widgets' });
 
@@ -95,7 +96,7 @@ function formatDate(iso, language, timeZone, withTime = true) {
   if (!iso) {
     return '';
   }
-  return new Intl.DateTimeFormat(LOCALES[language] ?? LOCALES.en, {
+  return dateFormatter(LOCALES[language] ?? LOCALES.en, {
     day: 'numeric',
     month: 'short',
     ...(withTime ? { hour: '2-digit', minute: '2-digit' } : {}),

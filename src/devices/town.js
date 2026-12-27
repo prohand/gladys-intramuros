@@ -17,6 +17,7 @@ import {
   DEVICE_POLL_FREQUENCIES,
 } from '@gladysassistant/integration-sdk';
 import { townLabel } from '../config.js';
+import { dateFormatter } from '../dateFormatter.js';
 
 const DEVICE_TYPE = 'town';
 
@@ -59,7 +60,7 @@ function formatEvent(event, timeZone) {
   if (!event.startDate) {
     return event.title;
   }
-  const when = new Intl.DateTimeFormat('fr-FR', {
+  const when = dateFormatter('fr-FR', {
     day: 'numeric',
     month: 'short',
     hour: '2-digit',
